@@ -5,3 +5,4 @@ numpy==2.2.6
 imageio-ffmpeg==0.6.0
 
 Pillow==11.3.0
+pytest==8.4.1

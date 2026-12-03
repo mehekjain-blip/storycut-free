@@ -18,5 +18,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
       - name: Install runtime for the fictional test
         run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Test fictional source verification safeguards
+        run: python -m pytest -q tests/test_automated_source_verification.py tests/test_publication_safety.py
       - name: Synthesize and independently check fictional speech
         run: python hosted_check.py
