@@ -1,0 +1,47 @@
+name: Fictional cross-runner handoff probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  bridge-test:
+    if: ${{ github.ref == 'refs/heads/main' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Authenticate and read test-only handoff
+        env:
+          STORYCUT_BRIDGE_URL: ${{ secrets.STORYCUT_BRIDGE_URL }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          endpoint=os.environ.get('STORYCUT_BRIDGE_URL','')
+          u=urllib.parse.urlsplit(endpoint)
+          if u.scheme!='https' or not u.hostname or not u.hostname.endswith('.supabase.co') or u.path!='/functions/v1/storycut-bridge-probe' or u.query or u.fragment: raise SystemExit('Invalid bridge configuration')
+          token_url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']
+          t=urllib.parse.urlsplit(token_url)
+          if t.scheme!='https' or not t.hostname or not t.hostname.endswith('.actions.githubusercontent.com'): raise SystemExit('OIDC endpoint rejected')
+          token_url += ('&' if '?' in token_url else '?')+urllib.parse.urlencode({'audience':'storycut-bridge-probe-v1'})
+          req=urllib.request.Request(token_url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with opener.open(req,timeout=20) as response: token=json.load(response)['value']
+          req=urllib.request.Request(endpoint,headers={'Authorization':'Bearer '+token,'Accept':'application/json'})
+          with opener.open(req,timeout=30) as response: result=json.load(response)
+          if result.get('test_only') is not True or result.get('ledger_reachable') is not True or result.get('publication_allowed') is not False:raise SystemExit('Handoff guard rejected')
+          print('BRIDGE_PROBE_PASSED: private source diagnostic and ledger connectivity received; no real content or publication')
+          PY
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Prepare fictional speech and video runtime
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Render fictional video after authenticated handoff
+        run: python hosted_check.py
