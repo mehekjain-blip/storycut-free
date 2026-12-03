@@ -45,3 +45,29 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements.txt
       - name: Render fictional video after authenticated handoff
         run: python hosted_check.py
+      - name: Send the fictional video back securely
+        env:
+          STORYCUT_BRIDGE_URL: ${{ secrets.STORYCUT_BRIDGE_URL }}
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,urllib.parse,urllib.request
+          from pathlib import Path
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          opener=urllib.request.build_opener(NoRedirect())
+          endpoint=os.environ.get('STORYCUT_BRIDGE_URL','');u=urllib.parse.urlsplit(endpoint)
+          if u.scheme!='https' or not u.hostname or not u.hostname.endswith('.supabase.co') or u.path!='/functions/v1/storycut-bridge-probe' or u.query or u.fragment:raise SystemExit('Invalid bridge configuration')
+          path=Path(os.environ['RUNNER_TEMP'])/'storycut-fictional-check'/'fictional-reel.mp4'
+          raw=path.read_bytes()
+          if not 0<len(raw)<=15_000_000:raise SystemExit('Fictional video size rejected')
+          digest=hashlib.sha256(raw).hexdigest()
+          token_url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'];t=urllib.parse.urlsplit(token_url)
+          if t.scheme!='https' or not t.hostname or not t.hostname.endswith('.actions.githubusercontent.com'):raise SystemExit('OIDC endpoint rejected')
+          token_url+=('&' if '?' in token_url else '?')+urllib.parse.urlencode({'audience':'storycut-bridge-probe-v1'})
+          req=urllib.request.Request(token_url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with opener.open(req,timeout=20) as response:token=json.load(response)['value']
+          req=urllib.request.Request(endpoint,data=raw,method='PUT',headers={'Authorization':'Bearer '+token,'Content-Type':'video/mp4','x-storycut-sha256':digest})
+          with opener.open(req,timeout=120) as response:result=json.load(response)
+          if result.get('stored') is not True or result.get('sha256')!=digest:raise SystemExit('Video handoff not confirmed')
+          print('FICTIONAL_VIDEO_HANDOFF_PASSED')
+          PY
