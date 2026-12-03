@@ -8,6 +8,18 @@ sys.path.insert(0,str(HERE/'pipeline'))
 import bryce_voice as voice
 import local_english_aligner as aligner
 
+# The only content is the fixed fictional fixture. Print independent output on
+# failure so the hosted test can be diagnosed without weakening equality.
+_original_checked_text = aligner.checked_text
+def _fictional_diagnostic_check(script, recognized):
+ try:
+  return _original_checked_text(script, recognized)
+ except ValueError:
+  print("Fictional expected:", script, flush=True)
+  print("Fictional recognized:", recognized, flush=True)
+  raise
+aligner.checked_text = _fictional_diagnostic_check
+
 SCRIPT=('A fictional company has introduced a new AI model. The reported update includes four features. '
         'This is a private test, not a news report. We check sources before sharing the facts.')
 BASES={
