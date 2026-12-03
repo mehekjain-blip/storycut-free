@@ -71,6 +71,10 @@ def main():
                 'voice':'Piper Bryce','speed':'approximately 1.16x','publication_attempted':False,
                 'production_ready':False,'scheduler_enabled':False})
  (root/'private-test-result.json').write_text(json.dumps(result,indent=2),encoding='utf8')
+ print('Rendering and checking a fictional portrait video...',flush=True)
+ import render_fictional
+ rendered=render_fictional.render(root,audio,result)
+ print('FICTIONAL VIDEO TECHNICAL QC:',json.dumps(rendered,sort_keys=True),flush=True)
  print('\nPRIVATE TEST PASSED: local voice and independent transcript matched.')
  print('No Instagram post, schedule, login or paid API call was made.')
  print('This does not prove caption sync or authorize live production.')
