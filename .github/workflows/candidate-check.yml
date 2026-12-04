@@ -16,8 +16,11 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          command -v ffmpeg
-          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
           python -m pip install --disable-pip-version-check --timeout 30 -r requirements.txt
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$(python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())")" "$RUNNER_TEMP/bin/ffmpeg"
+          "$RUNNER_TEMP/bin/ffmpeg" -hide_banner -filters | grep -Eq "[[:space:]]ass[[:space:]]"
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: python -m pytest -q tests/test_candidate_render.py tests/test_publication_safety.py
       - run: python hosted_candidate_check.py
