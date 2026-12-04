@@ -16,7 +16,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          python -m pip install --disable-pip-version-check -r requirements.txt
+          command -v ffmpeg
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          python -m pip install --disable-pip-version-check --timeout 30 -r requirements.txt
       - run: python -m pytest -q tests/test_candidate_render.py tests/test_publication_safety.py
       - run: python hosted_candidate_check.py
