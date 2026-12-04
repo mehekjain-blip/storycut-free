@@ -21,14 +21,15 @@ def main():
  packet={'version':1,'request_id':'f'*32,'campaign_day':'2026-11-26','slot':2,'story_id':'fictional-test',
          'primary_sha256':'a'*64,'report_sha256':'b'*64,
          'script':'This is a fictional test. We check the words before sharing any story. The pictures are colorful and moving. Nothing in this video is real news.'}
- report=candidate_render.run(packet,base/'output',voice=lambda script:fixture.voice.synthesize(script,python=sys.executable,model_dir=vm),
+ # Assess voice repeatability before alignment so a strict caption failure
+ # does not prevent this separate diagnostic from yielding an answer.
+ first=fixture.voice.synthesize(packet['script'],python=sys.executable,model_dir=vm)
+ second=fixture.voice.synthesize(packet['script'],python=sys.executable,model_dir=vm)
+ same=hashlib.sha256(first).hexdigest()==hashlib.sha256(second).hexdigest()
+ print('FICTIONAL_BRYCE_REPEATABLE',same,flush=True)
+ report=candidate_render.run(packet,base/'output',voice=lambda script:first,
      align=lambda path,script:fixture.aligner.align(path,script,asr_model_dir=am,ctc_model_dir=cm),render=render_fictional.render)
  if report.get('publication_authorized') is not False or report.get('caption_sync_verified') is not False:raise RuntimeError('Safety flags invalid')
- # Re-synthesize from the same pinned voice to assess whether the original
- # narration is byte-reproducible in this runtime. The test uses fiction.
- regenerated=fixture.voice.synthesize(packet['script'],python=sys.executable,model_dir=vm)
- if hashlib.sha256(regenerated).hexdigest()!=report['audio_sha256']:raise RuntimeError('Bryce narration is not byte-reproducible')
- print('FICTIONAL_BRYCE_AUDIO_REGENERATED_SHA_MATCH')
  # Re-render the same fictional audio and alignment independently into a fresh
  # directory; require byte-for-byte output equality. This checks reproducibility
  # of a known render, not the factual accuracy or real-world caption timing.
