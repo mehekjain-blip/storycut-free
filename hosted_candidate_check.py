@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run a fully offline-generated, fictional candidate renderer smoke test."""
-import hashlib,json,os,sys
+import hashlib,json,os,subprocess,sys
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE/'pipeline'))
@@ -34,6 +34,19 @@ def main():
  reproduced=hashlib.sha256((rerender/'fictional-reel.mp4').read_bytes()).hexdigest()
  if reproduced!=report['video_sha256'] or again['technical']['sha256']!=reproduced:raise RuntimeError('Candidate render is not byte reproducible')
  print('FICTIONAL_RERENDER_HASH_MATCH')
+ # Decode the actual MP4 audio, independently transcribe it, and reject timing
+ # discrepancies against the captions used for the deterministic re-render.
+ # This is a bounded machine test, not human caption QC or proof of truth.
+ import imageio_ffmpeg
+ extracted=base/'decoded-video-audio.wav'
+ proc=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-hide_banner','-loglevel','error','-i',str(original/'fictional-reel.mp4'),'-map','0:a:0','-ac','1','-ar','22050','-c:a','pcm_s16le','-y',str(extracted)],capture_output=True,timeout=120)
+ if proc.returncode or not extracted.is_file():raise RuntimeError('Video audio extraction failed')
+ decoded=fixture.aligner.align(extracted,packet['script'],asr_model_dir=am,ctc_model_dir=cm)
+ old=alignment['words'];new=decoded['words']
+ if len(old)!=len(new):raise RuntimeError('Video transcript length differs')
+ for a,b in zip(old,new):
+  if a['text'].strip('.,!?;:').lower()!=b['text'].strip('.,!?;:').lower() or abs(a['start']-b['start'])>0.3 or abs(a['end']-b['end'])>0.3:raise RuntimeError('Video speech timing differs from captions')
+ print('FICTIONAL_VIDEO_AUDIO_CHECK_PASSED')
  print('FICTIONAL_CANDIDATE_RENDER_PASSED',json.dumps({'request_sha256':report['request_sha256'],'video_sha256':report['video_sha256'],'publication_attempted':False}))
 
 if __name__=='__main__':main()
