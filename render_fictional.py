@@ -37,16 +37,21 @@ def _captions(words,duration):
     return header+''.join(lines)
 
 
-def _panel(path,index):
+def _panel(path,index,*,candidate=False):
     illustrative_visuals.background(3101+index,path)
     img=Image.open(path).convert('RGB'); d=ImageDraw.Draw(img,'RGBA')
     regular='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
     bold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
     title=ImageFont.truetype(bold,82); small=ImageFont.truetype(regular,35)
     d.rounded_rectangle((60,260,1020,660),radius=45,fill=(9,10,42,200),outline=(180,228,255,220),width=3)
-    d.text((100,305),'FICTIONAL',font=title,fill=(255,255,255,255))
-    d.text((100,405),'SPEECH TEST',font=title,fill=(255,255,255,255))
-    d.text((100,550),f'SCENE {index+1}  /  NOT NEWS',font=small,fill=(160,255,224,255))
+    if candidate:
+        d.text((100,305),'STORY CUT',font=title,fill=(255,255,255,255))
+        d.text((100,405),('THE UPDATE','THE CONTEXT','THE DETAILS','WHY IT MATTERS')[index],font=title,fill=(255,255,255,255))
+        d.text((100,550),'AI VISUALS ARE ILLUSTRATIVE',font=small,fill=(160,255,224,255))
+    else:
+        d.text((100,305),'FICTIONAL',font=title,fill=(255,255,255,255))
+        d.text((100,405),'SPEECH TEST',font=title,fill=(255,255,255,255))
+        d.text((100,550),f'SCENE {index+1}  /  NOT NEWS',font=small,fill=(160,255,224,255))
     img.save(path)
 
 
@@ -64,7 +69,8 @@ def _motion(ffmpeg,clip,duration):
     return round(delta,3)
 
 
-def render(root,audio,alignment):
+def render(root,audio,alignment,*,candidate=False):
+    if type(candidate) is not bool:raise ValueError('Invalid render mode')
     root=Path(root).resolve();audio=Path(audio).resolve()
     if root not in audio.parents or not audio.is_file():raise ValueError('Narration must be in test folder')
     if not isinstance(alignment,dict) or alignment.get('comparison')!='exact':raise ValueError('Exact independent alignment required')
@@ -79,7 +85,7 @@ def render(root,audio,alignment):
     captions=root/'captions.ass';captions.write_text(_captions(words,duration),encoding='utf8')
     clips=[];motion=[]
     for i,(start,end) in enumerate(zip(cuts,cuts[1:])):
-        path=root/f'fictional-scene-{i}.png';_panel(path,i);clip=root/f'fictional-clip-{i}.mp4'; clips.append(clip)
+        path=root/f'fictional-scene-{i}.png';_panel(path,i,candidate=candidate);clip=root/f'fictional-clip-{i}.mp4'; clips.append(clip)
         frames=round((end-start)*24)
         filt="zoompan=z='min(pzoom+0.00030,1.30)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=24,format=yuv420p"
         _run([ffmpeg,'-hide_banner','-loglevel','error','-loop','1','-i',str(path),'-vf',filt,'-frames:v',str(frames),'-c:v','libx264','-preset','ultrafast','-crf','23','-threads','2','-y',str(clip)],300)
